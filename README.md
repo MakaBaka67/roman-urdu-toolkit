@@ -8,6 +8,12 @@
 
 More than 200 million people in Pakistan and India type Urdu in Latin script every day — on WhatsApp, in SMS, in comments. A patient writes *"kal shaam 7 baje appointment chahiye"* and a clinic's chatbot has to understand: booking intent, tomorrow, 7 PM. Existing Roman Urdu resources are mostly datasets and heavy ML models. This toolkit is the opposite: small, fast, standard-library-only rules that you can drop into any chatbot or backend today.
 
+## Live demo
+
+Try it in the browser — the demo runs this exact library code on the server:
+**[roman-urdu-toolkit.vercel.app](https://roman-urdu-toolkit.vercel.app)**
+(`POST /api/parse` with `{"text": "..."}`). Source in [`web-demo/`](web-demo/).
+
 ## Features
 
 - **Spelling-variant normalization** — `chahye`, `chaiye`, `chahiye` all become one canonical form; same for `bajay`/`baje`, `subha`/`subah`, `sham`/`shaam`, and more.

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roman Urdu Toolkit — Live Demo</title>
+<meta name="description" content="Interactive demo of the Roman Urdu Toolkit Python library: normalization, intent detection, date/time extraction, and Urdu number-word parsing.">
+<style>
+  :root { color-scheme: light dark; --accent:#0f766e; --border:#94a3b855; --muted:#64748b; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin:0; padding:24px 16px 48px; line-height:1.55; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+  label { font-weight:600; display:block; margin-bottom:8px; }
+  textarea { width:100%; font:inherit; padding:12px; border:1px solid var(--border); border-radius:10px; background:transparent; color:inherit; resize:vertical; }
+  .examples { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .examples button { font:inherit; font-size:.9rem; padding:6px 12px; border-radius:999px; border:1px solid var(--border); background:transparent; color:inherit; cursor:pointer; }
+  .examples button:hover { border-color: var(--accent); }
+  #run { font:inherit; font-weight:600; padding:11px 22px; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; width:100%; }
+  #run:disabled { opacity:.55; cursor:wait; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  td { padding:9px 8px; border-bottom:1px solid var(--border); vertical-align:top; word-break:break-word; }
+  td:first-child { font-family:ui-monospace, monospace; font-size:.85rem; white-space:nowrap; width:1%; padding-right:16px; color:var(--accent); font-weight:600; }
+  pre { overflow-x:auto; padding:14px; border:1px solid var(--border); border-radius:10px; font-size:.82rem; }
+  .intent { display:inline-block; padding:2px 12px; border-radius:999px; background:var(--accent); color:#fff; font-weight:600; }
+  .error { color:#dc2626; font-weight:600; }
+  footer { color:var(--muted); font-size:.9rem; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace, monospace; font-size:.88em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Roman Urdu Toolkit</h1>
+  <p class="sub">Understand Roman Urdu chat messages — the way people in Pakistan actually type on WhatsApp.
+  This demo runs the real, dependency-free Python library on the server: spelling-variant normalization,
+  intent detection, date/time extraction, and Urdu number-word parsing.</p>
+
+  <section class="card">
+    <label for="text">Roman Urdu message</label>
+    <textarea id="text" rows="2" maxlength="500">kal shaam 7 baje appointment chahiye</textarea>
+    <div class="examples" id="examples"></div>
+    <button id="run" type="button">Analyze message</button>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2 style="margin-top:0;font-size:1.15rem">Library output</h2>
+    <table><tbody id="rows"></tbody></table>
+    <h3 style="font-size:1rem">Raw API response</h3>
+    <pre id="raw"></pre>
+  </section>
+  <p class="error" id="error" hidden></p>
+
+  <footer>
+    <p>API: <code>POST /api/parse</code> with <code>{"text": "..."}</code>, or
+    <code>GET /api/parse?text=...</code>. Dates are resolved against today in Asia/Karachi.</p>
+    <p>Source: <a href="https://github.com/mfarhan077/roman-urdu-toolkit">github.com/mfarhan077/roman-urdu-toolkit</a>
+    · Built by Farhan Zafar · MIT License</p>
+  </footer>
+</main>
+<script>
+  const EXAMPLES = [
+    "kal shaam 7 baje appointment chahiye",
+    "Assalamualaikum, fees kitne hain?",
+    "meri appointment cancel kar dein",
+    "parso subah dus baje milna hai",
+    "mujhe do hazaar paanch sau rupay chahiye",
+    "shukriya bhai",
+    "kal ka waqt badal kar aage kar dein"
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const show = v => v === null || v === undefined || (Array.isArray(v) && !v.length) ? "—" : esc(Array.isArray(v) ? v.join(", ") : v);
+
+  for (const ex of EXAMPLES) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = ex;
+    b.onclick = () => { $("text").value = ex; run(); };
+    $("examples").appendChild(b);
+  }
+
+  async function run() {
+    const text = $("text").value.trim();
+    $("error").hidden = true;
+    if (!text) { $("error").textContent = "Type a message first."; $("error").hidden = false; return; }
+    $("run").disabled = true; $("run").textContent = "Analyzing…";
+    try {
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({text})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      const rows = [
+        ["normalize()", show(data.normalize)],
+        ["detect_intent()", '<span class="intent">' + esc(data.detect_intent) + "</span>"],
+        ["extract_date()", show(data.extract_date)],
+        ["extract_time()", show(data.extract_time)],
+        ["extract_datetime()", show(data.extract_datetime)],
+        ["find_numbers()", show(data.find_numbers)],
+        ["parse_number_words()", show(data.parse_number_words)],
+        ["today (Asia/Karachi)", show(data.today_asia_karachi)]
+      ];
+      $("rows").innerHTML = rows.map(r => "<tr><td>" + esc(r[0]) + "</td><td>" + r[1] + "</td></tr>").join("");
+      $("raw").textContent = JSON.stringify(data, null, 2);
+      $("results").hidden = false;
+    } catch (err) {
+      $("error").textContent = "Could not analyze: " + err.message;
+      $("error").hidden = false;
+    } finally {
+      $("run").disabled = false; $("run").textContent = "Analyze message";
+    }
+  }
+  $("run").onclick = run;
+  run();
+</script>
+</body>
+</html>
